@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Palette Generator — OKHsl</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Palette</h1>
+      <p>OKHsl · methodology by Matt Strom</p>
+    </div>
+    <div class="actions">
+      <button id="exportBtn" class="btn btn-primary">Export</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Global</h2>
+
+        <label class="field">
+          <span>
+            Lightness method
+            <button type="button" class="info-btn" data-tooltip="tip-lightness" aria-label="What is lightness method?">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
+          </span>
+          <select id="lightnessMethod">
+            <option value="linear-light">Linear · light bg</option>
+            <option value="linear-dark">Linear · dark bg</option>
+            <option value="contrast">Contrast-targeted</option>
+          </select>
+        </label>
+
+        <label class="field" id="backgroundField" hidden>
+          <span>
+            Background
+            <button type="button" class="info-btn" data-tooltip="tip-background" aria-label="What is the background?">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
+          </span>
+          <div class="bg-input">
+            <input type="color" id="bgColor" value="#ffffff" aria-label="Background color picker" />
+            <input type="text" id="bgHex" value="#ffffff" maxlength="7" spellcheck="false" aria-label="Background hex" />
+          </div>
+          <small>contrast curve targets this Y</small>
+        </label>
+
+        <label class="field">
+          <span>
+            Hue shift (Bezold–Brücke)
+            <button type="button" class="info-btn" data-tooltip="tip-hue" aria-label="What is hue shift?">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
+          </span>
+          <input id="hueShift" type="number" value="5" step="1" />
+          <small>degrees across the scale</small>
+        </label>
+
+        <label class="field">
+          <span>
+            Scale steps
+            <button type="button" class="info-btn" data-tooltip="tip-scale" aria-label="What are scale steps?">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            </button>
+          </span>
+          <input id="scaleSteps" type="text" value="0,10,20,30,40,50,60,70,80,90,100" />
+          <small>comma-separated, percent of scale</small>
+        </label>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Color families</h2>
+          <button id="addFamily" class="btn btn-ghost btn-icon">+ Add</button>
+        </div>
+        <div class="family-thead family-grid" aria-hidden="true">
+          <div></div>
+          <div>Name</div>
+          <div class="numeric">Hue</div>
+          <div class="numeric">Smin</div>
+          <div class="numeric">Smax</div>
+          <div class="numeric" title="Neutral (no hue shift)">N</div>
+          <div></div>
+        </div>
+        <div id="familyList" class="family-list"></div>
+      </section>
+    </aside>
+
+    <section class="main">
+      <div class="palette-grid">
+        <div class="palette-header">
+          <div class="palette-header-spacer"></div>
+          <div id="paletteHeaderSteps" class="palette-header-steps"></div>
+        </div>
+        <div id="paletteRows"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Tooltips (rendered outside label scopes to avoid invalid nesting) -->
+  <div id="tip-lightness" class="tooltip" role="tooltip">
+    <p class="tooltip-title">Lightness method</p>
+    <p><strong>Linear · light bg:</strong> <code>L = 1 − n</code>. Step 0 is white, step 100 is black.</p>
+    <p><strong>Linear · dark bg:</strong> <code>L = n</code>. Step 0 is black, step 100 is white.</p>
+    <p><strong>Contrast-targeted:</strong> derives each step's lightness from the WCAG contrast ratio against your background. Target curve: <code>r = e^(3.04n)</code>. Scale 50 ≈ 4.5:1 (AA), scale 70 ≈ 7:1 (AAA). Any two steps ≥50 apart guarantee AA contrast between them.</p>
+  </div>
+  <div id="tip-background" class="tooltip" role="tooltip">
+    <p class="tooltip-title">Background luminance</p>
+    <p>The contrast curve is calculated against this color's CIE XYZ Y value.</p>
+    <p>Light backgrounds (Y &gt; 0.18) make the scale descend (light → dark). Dark backgrounds (Y &lt; 0.18) ascend (dark → light). 0.18 is "middle gray" — equal contrast with both white and black.</p>
+    <p>Pick a near-neutral for cleanest results.</p>
+  </div>
+  <div id="tip-hue" class="tooltip" role="tooltip">
+    <p class="tooltip-title">Bezold–Brücke compensation</p>
+    <p>Human vision shifts perceived hue toward yellow in highlights and toward purple in shadows. To keep a family looking like one color across the scale, rotate hue gradually:</p>
+    <p><code>H(n) = base + shift × (1 − n)</code></p>
+    <p><strong>5°</strong> is a subtle, natural correction. Higher values (10–15°) feel more painterly. Use <strong>0</strong> for a constant hue. Neutrals always use 0.</p>
+  </div>
+  <div id="tip-scale" class="tooltip" role="tooltip">
+    <p class="tooltip-title">Scale positions</p>
+    <p>The position values that label each color in the family. Each value is divided by 100 to get <code>n</code>, which feeds the lightness, saturation, and hue formulas.</p>
+    <p><strong>11 steps</strong> (<code>0,10,…,100</code>) is the default — fine-grained but manageable.</p>
+    <p>Try <code>50,100,…,900</code> for Tailwind-style names, or <code>0,25,50,75,100</code> for a coarser palette. Only relative spacing matters.</p>
+  </div>
+
+  <dialog id="exportDialog" class="dialog">
+    <div class="dialog-header">
+      <h2 style="font-size: var(--fs-md); text-transform: none; letter-spacing: 0; color: var(--text);">Export palette</h2>
+      <button id="closeExport" class="btn btn-ghost btn-icon">Close</button>
+    </div>
+    <div class="dialog-tabs">
+      <button class="tab active" data-format="tokens-studio">Tokens Studio (Figma)</button>
+      <button class="tab" data-format="css">CSS variables</button>
+      <button class="tab" data-format="json">JSON</button>
+    </div>
+    <div class="dialog-body">
+      <div class="export-actions">
+        <button id="copyExport" class="btn btn-primary">Copy to clipboard</button>
+        <button id="downloadExport" class="btn">Download</button>
+      </div>
+      <pre id="exportOutput"></pre>
+    </div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
